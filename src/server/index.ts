@@ -1,8 +1,11 @@
 import amqp from "amqplib";
 import { publishJSON } from "../internal/pubsub/publish.js";
-import { ExchangePerilDirect, PauseKey } from "../internal/routing/routing.js";
+import { ExchangePerilDirect, ExchangePerilTopic, PauseKey } from "../internal/routing/routing.js";
 import { printServerHelp } from "../internal/gamelogic/gamelogic.js";
 import { getInput } from "../internal/gamelogic/gamelogic.js";
+import { declareAndBind } from "../internal/pubsub/consume.js";
+import { SimpleQueueType } from "../internal/pubsub/consume.js";
+import { GameLogSlug } from "../internal/routing/routing.js";
 
 async function main() {
   async function handleSignal() {
@@ -23,6 +26,14 @@ async function main() {
   console.log("Starting Peril server...");
   process.on("SIGTERM", handleSignal);
   process.on("SIGINT", handleSignal);
+
+  await declareAndBind(
+    connection,
+    ExchangePerilTopic,
+    GameLogSlug,
+    `${GameLogSlug}.*`,
+    SimpleQueueType.Durable
+  );
 
   printServerHelp();
 
