@@ -2,6 +2,8 @@ import amqp from "amqplib";
 import process from "process";
 import { publishJSON } from "../internal/pubsub/publish.js";
 import { ExchangePerilDirect, PauseKey } from "../internal/routing/routing.js";
+import { printServerHelp } from "../internal/gamelogic/gamelogic.js";
+import { getInput } from "../internal/gamelogic/gamelogic.js";
 
 async function main() {
   async function handleSignal() {
@@ -23,12 +25,36 @@ async function main() {
   process.on("SIGTERM", handleSignal);
   process.on("SIGINT", handleSignal);
 
-  try {
-    await publishJSON(channel, ExchangePerilDirect, PauseKey, {
-      isPaused: true,
-    });
-  } catch (err) {
-    console.error("Error publishing message:", err);
+  printServerHelp();
+
+  while (true) {
+    const words = await getInput();
+    if (words.length === 0) {
+      continue;
+    } else if (words[0] === "pause") {
+      console.log("Sending a pause message...");
+      try {
+        await publishJSON(channel, ExchangePerilDirect, PauseKey, {
+          isPaused: true,
+        });
+      } catch (err) {
+        console.error("Error publishing message:", err);
+      }
+    } else if (words[0] === "resume") {
+      console.log("Sending a resume message...");
+      try {
+        await publishJSON(channel, ExchangePerilDirect, PauseKey, {
+          isPaused: false,
+        });
+      } catch (err) {
+        console.error("Error publishing message:", err);
+      }
+    } else if (words[0] === "quit") {
+      console.log("Exiting...");
+      break;
+    } else {
+      printServerHelp();
+    }
   }
 }
 
