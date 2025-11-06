@@ -1,5 +1,4 @@
 import amqp from "amqplib";
-import process from "process";
 import { publishJSON } from "../internal/pubsub/publish.js";
 import { ExchangePerilDirect, PauseKey } from "../internal/routing/routing.js";
 import { printServerHelp } from "../internal/gamelogic/gamelogic.js";
@@ -51,7 +50,7 @@ async function main() {
       }
     } else if (words[0] === "quit") {
       console.log("Exiting...");
-      break;
+      process.exit(0);
     } else {
       printServerHelp();
     }

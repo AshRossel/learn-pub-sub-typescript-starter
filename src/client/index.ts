@@ -1,9 +1,17 @@
 import amqp from "amqplib";
-import process from "process";
-import { clientWelcome } from "../internal/gamelogic/gamelogic.js";
+import {
+  clientWelcome,
+  commandStatus,
+  printClientHelp,
+  printQuit,
+} from "../internal/gamelogic/gamelogic.js";
 import { declareAndBind, SimpleQueueType } from "../internal/pubsub/consume.js";
 import { ExchangePerilDirect } from "../internal/routing/routing.js";
 import { PauseKey } from "../internal/routing/routing.js";
+import { GameState } from "../internal/gamelogic/gamestate.js";
+import { getInput } from "../internal/gamelogic/gamelogic.js";
+import { commandSpawn } from "../internal/gamelogic/spawn.js";
+import { commandMove } from "../internal/gamelogic/move.js";
 
 async function main() {
   async function handleSignal() {
@@ -30,11 +38,46 @@ async function main() {
     SimpleQueueType.Transient
   );
 
+  const gameState = new GameState(username);
+
   console.log("The connection was successful.");
   console.log("Starting Peril client...");
-
   process.on("SIGTERM", handleSignal);
   process.on("SIGINT", handleSignal);
+
+  while (true) {
+    const words = await getInput();
+    if (words.length === 0) {
+      continue;
+    } else if (words[0] === "spawn") {
+      try {
+        commandSpawn(gameState, words);
+      } catch (error) {
+        console.log((error as Error).message);
+      }
+    } else if (words[0] === "move") {
+      try {
+        commandMove(gameState, words);
+      } catch (error) {
+        console.log((error as Error).message);
+      }
+    } else if (words[0] === "status") {
+      try {
+        commandStatus(gameState);
+      } catch (error) {
+        console.log((error as Error).message);
+      }
+    } else if (words[0] === "help") {
+      printClientHelp();
+    } else if (words[0] === "spam") {
+      console.log("Spamming not allowed yet!");
+    } else if (words[0] === "quit") {
+      printQuit();
+      process.exit(0);
+    } else {
+      printClientHelp();
+    }
+  }
 }
 
 main().catch((err) => {
