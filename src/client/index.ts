@@ -6,16 +6,18 @@ import {
   printQuit,
 } from "../internal/gamelogic/gamelogic.js";
 import { SimpleQueueType, subscribeJSON } from "../internal/pubsub/consume.js";
-import { ExchangePerilDirect } from "../internal/routing/routing.js";
-import { PauseKey } from "../internal/routing/routing.js";
 import {
-  GameState,
-  type PlayingState,
-} from "../internal/gamelogic/gamestate.js";
+  ArmyMovesPrefix,
+  ExchangePerilDirect,
+  ExchangePerilTopic,
+} from "../internal/routing/routing.js";
+import { PauseKey } from "../internal/routing/routing.js";
+import { GameState } from "../internal/gamelogic/gamestate.js";
 import { getInput } from "../internal/gamelogic/gamelogic.js";
 import { commandSpawn } from "../internal/gamelogic/spawn.js";
 import { commandMove } from "../internal/gamelogic/move.js";
-import { handlerPause } from "./handlers.js";
+import { handlerMove, handlerPause } from "./handlers.js";
+import { publishJSON } from "../internal/pubsub/publish.js";
 
 async function main() {
   async function handleSignal() {
@@ -35,6 +37,17 @@ async function main() {
   const username = await clientWelcome();
 
   const gameState = new GameState(username);
+  const publishChannel = await connection.createConfirmChannel();
+
+  await subscribeJSON(
+    connection,
+    ExchangePerilTopic,
+    `${ArmyMovesPrefix}.${username}`,
+    `${ArmyMovesPrefix}.*`,
+    SimpleQueueType.Transient,
+    handlerMove(gameState)
+  );
+
   await subscribeJSON(
     connection,
     ExchangePerilDirect,
@@ -61,7 +74,8 @@ async function main() {
       }
     } else if (words[0] === "move") {
       try {
-        commandMove(gameState, words);
+        const move = commandMove(gameState, words);
+        await publishJSON(publishChannel, ExchangePerilTopic, `${ArmyMovesPrefix}.${username}`, move)
       } catch (error) {
         console.log((error as Error).message);
       }
