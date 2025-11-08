@@ -10,6 +10,12 @@ export enum SimpleQueueType {
   Transient,
 }
 
+export enum AckType {
+  Ack,
+  NackRequeue,
+  NackDiscard,
+}
+
 export async function declareAndBind(
   conn: ChannelModel,
   exchange: string,
@@ -22,6 +28,9 @@ export async function declareAndBind(
     durable: queueType ? false : true,
     autoDelete: queueType ? true : false,
     exclusive: queueType ? true : false,
+    arguments: {
+      "x-dead-letter-exchange": "peril_dlx",
+    },
   });
   await channel.bindQueue(queue.queue, exchange, key);
   return [channel, queue];
@@ -33,7 +42,7 @@ export async function subscribeJSON<T>(
   queueName: string,
   key: string,
   queueType: SimpleQueueType, // an enum to represent "durable" or "transient"
-  handler: (data: T) => void
+  handler: (data: T) => AckType
 ): Promise<void> {
   const [channel, queue] = await declareAndBind(
     conn,
@@ -57,7 +66,30 @@ export async function subscribeJSON<T>(
       return;
     }
 
-    handler(parsedJSON);
-    channel.ack(message);
+    try {
+      const result = handler(parsedJSON);
+      switch (result) {
+        case AckType.Ack:
+          channel.ack(message);
+          console.log("ACK: Processed successfully.");
+          break;
+        case AckType.NackRequeue:
+          channel.nack(message, false, true);
+          console.log("NACK Requeue: Message Requeued.");
+          break;
+        case AckType.NackDiscard:
+          channel.nack(message, false, false);
+          console.log("NACK Discard: Message Discarded.");
+          break;
+        default:
+          const unreachable: never = result;
+          console.error("Unexpected Ack Type:", unreachable);
+          break;
+      }
+    } catch (error) {
+      console.error("Error handling message:", error);
+      channel.nack(message, false, false);
+      return;
+    }
   });
 }
