@@ -5,13 +5,17 @@ import {
   printClientHelp,
   printQuit,
 } from "../internal/gamelogic/gamelogic.js";
-import { declareAndBind, SimpleQueueType } from "../internal/pubsub/consume.js";
+import { SimpleQueueType, subscribeJSON } from "../internal/pubsub/consume.js";
 import { ExchangePerilDirect } from "../internal/routing/routing.js";
 import { PauseKey } from "../internal/routing/routing.js";
-import { GameState } from "../internal/gamelogic/gamestate.js";
+import {
+  GameState,
+  type PlayingState,
+} from "../internal/gamelogic/gamestate.js";
 import { getInput } from "../internal/gamelogic/gamelogic.js";
 import { commandSpawn } from "../internal/gamelogic/spawn.js";
 import { commandMove } from "../internal/gamelogic/move.js";
+import { handlerPause } from "./handlers.js";
 
 async function main() {
   async function handleSignal() {
@@ -30,15 +34,15 @@ async function main() {
 
   const username = await clientWelcome();
 
-  await declareAndBind(
+  const gameState = new GameState(username);
+  await subscribeJSON(
     connection,
     ExchangePerilDirect,
     `${PauseKey}.${username}`,
     PauseKey,
-    SimpleQueueType.Transient
+    SimpleQueueType.Transient,
+    handlerPause(gameState)
   );
-
-  const gameState = new GameState(username);
 
   console.log("The connection was successful.");
   console.log("Starting Peril client...");
