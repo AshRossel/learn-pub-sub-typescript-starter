@@ -14,6 +14,7 @@ import {
   WarRecognitionsPrefix,
 } from "../internal/routing/routing.js";
 import { handleWar, WarOutcome } from "../internal/gamelogic/war.js";
+import { publishGameLog } from "./index.js";
 
 export function handlerPause(
   gameState: GameState
@@ -61,17 +62,62 @@ export function handlerMove(
   };
 }
 
-export function handlerWar(gameState: GameState) {
+export function handlerWar(
+  gameState: GameState,
+  publishChannel: ConfirmChannel
+) {
   return async function (war: RecognitionOfWar): Promise<AckType> {
     try {
-      const warOutcome = handleWar(gameState, war).result;
+      const warResolution = handleWar(gameState, war);
+
+      let loser: string = "";
+      let winner: string = "";
+      let attacker: string = "";
+      let defender: string = "";
+
+      if (
+        warResolution.result === WarOutcome.YouWon ||
+        warResolution.result === WarOutcome.OpponentWon
+      ) {
+        loser = warResolution.loser;
+        winner = warResolution.winner;
+      } else if (warResolution.result === WarOutcome.Draw) {
+        attacker = warResolution.attacker;
+        defender = warResolution.defender;
+      }
+
+      const warOutcome = warResolution.result;
       switch (warOutcome) {
         case WarOutcome.NotInvolved:
           return AckType.NackRequeue;
-        case WarOutcome.NoUnits:
         case WarOutcome.YouWon:
         case WarOutcome.OpponentWon:
+          try {
+            publishGameLog(
+              publishChannel,
+              gameState.getUsername(),
+              `${winner} won a war against ${loser}`
+            );
+            return AckType.Ack;
+          } catch (error) {
+            console.log("Error publishing the log:", error);
+            return AckType.NackRequeue;
+          }
+
         case WarOutcome.Draw:
+          try {
+            publishGameLog(
+              publishChannel,
+              gameState.getUsername(),
+              `$A war between ${attacker} and ${defender} resulted in a draw`
+            );
+            return AckType.Ack;
+          } catch (error) {
+            console.log("Error publishing the log:", error);
+            AckType.NackRequeue;
+          }
+
+        case WarOutcome.NoUnits:
           return AckType.Ack;
         default:
           const unreachable: never = warOutcome;

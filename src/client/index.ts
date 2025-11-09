@@ -1,4 +1,4 @@
-import amqp from "amqplib";
+import amqp, { type ConfirmChannel } from "amqplib";
 import {
   clientWelcome,
   commandStatus,
@@ -10,6 +10,7 @@ import {
   ArmyMovesPrefix,
   ExchangePerilDirect,
   ExchangePerilTopic,
+  GameLogSlug,
   WarRecognitionsPrefix,
 } from "../internal/routing/routing.js";
 import { PauseKey } from "../internal/routing/routing.js";
@@ -18,7 +19,8 @@ import { getInput } from "../internal/gamelogic/gamelogic.js";
 import { commandSpawn } from "../internal/gamelogic/spawn.js";
 import { commandMove } from "../internal/gamelogic/move.js";
 import { handlerMove, handlerPause, handlerWar } from "./handlers.js";
-import { publishJSON } from "../internal/pubsub/publish.js";
+import { publishJSON, publishMsgPack } from "../internal/pubsub/publish.js";
+import type { GameLog } from "../internal/gamelogic/logs.js";
 
 async function main() {
   async function handleSignal() {
@@ -64,9 +66,8 @@ async function main() {
     WarRecognitionsPrefix,
     `${WarRecognitionsPrefix}.*`,
     SimpleQueueType.Durable,
-    handlerWar(gameState)
+    handlerWar(gameState, publishChannel)
   );
-
 
   console.log("The connection was successful.");
   console.log("Starting Peril client...");
@@ -86,7 +87,12 @@ async function main() {
     } else if (words[0] === "move") {
       try {
         const move = commandMove(gameState, words);
-        await publishJSON(publishChannel, ExchangePerilTopic, `${ArmyMovesPrefix}.${username}`, move)
+        await publishJSON(
+          publishChannel,
+          ExchangePerilTopic,
+          `${ArmyMovesPrefix}.${username}`,
+          move
+        );
       } catch (error) {
         console.log((error as Error).message);
       }
@@ -107,6 +113,25 @@ async function main() {
       printClientHelp();
     }
   }
+}
+
+export async function publishGameLog(
+  publishChannel: ConfirmChannel,
+  username: string,
+  message: string
+): Promise<void> {
+  const gameLog: GameLog = {
+    currentTime: new Date(),
+    username,
+    message,
+  };
+
+  publishMsgPack(
+    publishChannel,
+    ExchangePerilTopic,
+    `${GameLogSlug}.${username}`,
+    gameLog
+  );
 }
 
 main().catch((err) => {
