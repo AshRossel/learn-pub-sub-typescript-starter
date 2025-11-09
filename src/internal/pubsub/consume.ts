@@ -1,3 +1,4 @@
+import { decode } from "@msgpack/msgpack";
 import {
   type Channel,
   type ChannelModel,
@@ -68,6 +69,65 @@ export async function subscribeJSON<T>(
 
     try {
       const result = await handler(parsedJSON);
+      switch (result) {
+        case AckType.Ack:
+          channel.ack(message);
+          console.log("ACK: Processed successfully.");
+          break;
+        case AckType.NackRequeue:
+          channel.nack(message, false, true);
+          console.log("NACK Requeue: Message Requeued.");
+          break;
+        case AckType.NackDiscard:
+          channel.nack(message, false, false);
+          console.log("NACK Discard: Message Discarded.");
+          break;
+        default:
+          const unreachable: never = result;
+          console.error("Unexpected Ack Type:", unreachable);
+          break;
+      }
+    } catch (error) {
+      console.error("Error handling message:", error);
+      channel.nack(message, false, false);
+      return;
+    }
+  });
+}
+
+
+export async function subscribeMsgPack<T>(
+  conn: ChannelModel,
+  exchange: string,
+  queueName: string,
+  key: string,
+  queueType: SimpleQueueType, // an enum to represent "durable" or "transient"
+  handler: (data: T) => Promise<AckType> | AckType
+): Promise<void> {
+  const [channel, queue] = await declareAndBind(
+    conn,
+    exchange,
+    queueName,
+    key,
+    queueType
+  );
+
+  channel.consume(queue.queue, async (message: ConsumeMessage | null) => {
+    if (!message) {
+      return;
+    }
+
+    let data: T;
+
+    try {
+      data = decode(message.content) as T;
+    } catch (error) {
+      console.error("Could not see the message:", error);
+      return;
+    }
+
+    try {
+      const result = await handler(data);
       switch (result) {
         case AckType.Ack:
           channel.ack(message);
