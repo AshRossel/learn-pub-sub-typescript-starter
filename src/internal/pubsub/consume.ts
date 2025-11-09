@@ -42,7 +42,7 @@ export async function subscribeJSON<T>(
   queueName: string,
   key: string,
   queueType: SimpleQueueType, // an enum to represent "durable" or "transient"
-  handler: (data: T) => AckType
+  handler: (data: T) => Promise<AckType> | AckType
 ): Promise<void> {
   const [channel, queue] = await declareAndBind(
     conn,
@@ -52,7 +52,7 @@ export async function subscribeJSON<T>(
     queueType
   );
 
-  channel.consume(queue.queue, (message: ConsumeMessage | null) => {
+  channel.consume(queue.queue, async (message: ConsumeMessage | null) => {
     if (!message) {
       return;
     }
@@ -67,7 +67,7 @@ export async function subscribeJSON<T>(
     }
 
     try {
-      const result = handler(parsedJSON);
+      const result = await handler(parsedJSON);
       switch (result) {
         case AckType.Ack:
           channel.ack(message);
