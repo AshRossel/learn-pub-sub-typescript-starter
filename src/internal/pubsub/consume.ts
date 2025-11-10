@@ -112,7 +112,7 @@ export async function subscribeMsgPack<T>(
     queueType
   );
 
-  await channel.prefetch(1);
+  await channel.prefetch(10);
   channel.consume(queue.queue, async (message: ConsumeMessage | null) => {
     if (!message) {
       return;
