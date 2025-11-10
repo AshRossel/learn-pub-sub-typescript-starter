@@ -2,6 +2,7 @@ import amqp, { type ConfirmChannel } from "amqplib";
 import {
   clientWelcome,
   commandStatus,
+  getMaliciousLog,
   printClientHelp,
   printQuit,
 } from "../internal/gamelogic/gamelogic.js";
@@ -105,6 +106,13 @@ async function main() {
     } else if (words[0] === "help") {
       printClientHelp();
     } else if (words[0] === "spam") {
+      if (words[1] && typeof Number(words[1]) === "number") {
+        let num = Number(words[1]);
+        for (let i = 0; i < num; i++) {
+          publishGameLog(publishChannel, gameState.getUsername(), getMaliciousLog());
+        }
+      }
+
       console.log("Spamming not allowed yet!");
     } else if (words[0] === "quit") {
       printQuit();

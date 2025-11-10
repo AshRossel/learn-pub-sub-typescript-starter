@@ -41,8 +41,6 @@ async function main() {
     handlerLog()
   );
 
-  printServerHelp();
-
   while (true) {
     const words = await getInput();
     if (words.length === 0) {

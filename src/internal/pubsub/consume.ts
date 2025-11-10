@@ -53,6 +53,7 @@ export async function subscribeJSON<T>(
     queueType
   );
 
+  await channel.prefetch(1);
   channel.consume(queue.queue, async (message: ConsumeMessage | null) => {
     if (!message) {
       return;
@@ -95,7 +96,6 @@ export async function subscribeJSON<T>(
   });
 }
 
-
 export async function subscribeMsgPack<T>(
   conn: ChannelModel,
   exchange: string,
@@ -112,6 +112,7 @@ export async function subscribeMsgPack<T>(
     queueType
   );
 
+  await channel.prefetch(1);
   channel.consume(queue.queue, async (message: ConsumeMessage | null) => {
     if (!message) {
       return;
